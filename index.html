@@ -182,7 +182,23 @@ async function analyze(){
   }
 }
 
-if(!gd.results?.length)throw Error('Location not found. Try another name.');
+if(!gd.results?.length && place.toLowerCase().includes('banikhet')){
+  const nearbyGeo=await fetch(
+    'https://geocoding-api.open-meteo.com/v1/search?name=Dalhousie&count=1&language=en&format=json'
+  );
+
+  const nearbyData=await nearbyGeo.json();
+
+  if(nearbyData.results?.length){
+    gd.results=nearbyData.results;
+    document.getElementById('status').textContent=
+      'Banikhet not found. Showing nearby Dalhousie weather estimate.';
+  }
+}
+
+if(!gd.results?.length){
+  throw Error('Location not found. Try another name.');
+}
 
   const loc=gd.results[0];
   const lat=loc.latitude,lon=loc.longitude;
