@@ -563,7 +563,23 @@ async function analyze(){
   );
   if(!geo.ok)throw Error('Location service unavailable');
   const gd=await geo.json();
-  if(!gd.results?.length)throw Error('Location not found. Try another name.');
+  if(!gd.results?.length && place.toLowerCase().includes('banikhet')){
+  const nearbyGeo=await fetch(
+    'https://geocoding-api.open-meteo.com/v1/search?name=Dalhousie&count=1&language=en&format=json'
+  );
+
+  const nearbyData=await nearbyGeo.json();
+
+  if(nearbyData.results?.length){
+    gd.results=nearbyData.results;
+    document.getElementById('status').textContent=
+      'Banikhet not found. Showing nearby Dalhousie weather estimate.';
+  }
+}
+
+if(!gd.results?.length){
+  throw Error('Location not found. Try another name.');
+}
 
   const loc=gd.results[0];
   const lat=loc.latitude,lon=loc.longitude;
@@ -615,6 +631,7 @@ async function analyze(){
   let level='LOW — Weather indicators';
   if(score>=5)level='HIGH — Weather indicators';
   else if(score>=3)level='MODERATE — Weather indicators';
+  let riskPercent = Math.round((score / 6) * 100);
   // Add searched location to the 3D Earth
 let markerColor = '#22dd88';
 
