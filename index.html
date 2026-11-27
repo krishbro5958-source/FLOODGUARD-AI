@@ -170,7 +170,19 @@ async function analyze(){
   );
   if(!geo.ok)throw Error('Location service unavailable');
   const gd=await geo.json();
-  if(!gd.results?.length)throw Error('Location not found. Try another name.');
+  if(!gd.results?.length && place.toLowerCase().includes('banikhet')){
+  const nearbyGeo=await fetch(
+    'https://geocoding-api.open-meteo.com/v1/search?name=Dalhousie&count=1&language=en&format=json'
+  );
+  const nearbyData=await nearbyGeo.json();
+
+  if(nearbyData.results?.length){
+    gd.results=nearbyData.results;
+    status.textContent='Banikhet not found. Showing nearby Dalhousie weather data.';
+  }
+}
+
+if(!gd.results?.length)throw Error('Location not found. Try another name.');
 
   const loc=gd.results[0];
   const lat=loc.latitude,lon=loc.longitude;
@@ -212,16 +224,39 @@ async function analyze(){
    maxRiver!=null?maxRiver.toFixed(2)+' m³/s':'Unavailable';
 
   let score=0, reasons=[];
-  if(rainfall>=10){score+=2;reasons.push('Current precipitation is elevated.');}
-  else if(rainfall>0){score+=1;reasons.push('Rain is currently reported.');}
-  if(maxProb!=null&&maxProb>=70){score+=2;reasons.push('High forecast rain probability.');}
-  else if(maxProb!=null&&maxProb>=40){score+=1;reasons.push('Moderate forecast rain probability.');}
-  if(nextRain>=30){score+=2;reasons.push('Considerable forecast rainfall in the next 24 hours.');}
-  else if(nextRain>=10){score+=1;reasons.push('Forecast rainfall in the next 24 hours.');}
 
-  let level='LOW — Weather indicators';
-  if(score>=5)level='HIGH — Weather indicators';
-  else if(score>=3)level='MODERATE — Weather indicators';
+if(rainfall>=10){
+  score+=2;
+  reasons.push('Current precipitation is elevated.');
+}
+else if(rainfall>0){
+  score+=1;
+  reasons.push('Rain is currently reported.');
+}
+
+if(maxProb!=null&&maxProb>=70){
+  score+=2;
+  reasons.push('High forecast rain probability.');
+}
+else if(maxProb!=null&&maxProb>=40){
+  score+=1;
+  reasons.push('Moderate forecast rain probability.');
+}
+
+if(nextRain>=30){
+  score+=2;
+  reasons.push('Considerable forecast rainfall in the next 24 hours.');
+}
+else if(nextRain>=10){
+  score+=1;
+  reasons.push('Forecast rainfall in the next 24 hours.');
+}
+
+let riskPercent=Math.round((score/6)*100);
+
+let level='LOW';
+if(score>=5) level='HIGH';
+else if(score>=3) level='MODERATE';
 
   if(maxRiver!=null){
    reasons.push('River discharge forecast is available; discharge alone needs local thresholds for interpretation.');
@@ -230,7 +265,7 @@ async function analyze(){
   }
 
   document.getElementById('risk').textContent =
-  level + ' — Weather Indicator Score: ' + score + '/6';
+  level + ' — Weather Indicator: ' + riskPercent + '%';
   document.getElementById('explanation').textContent=
    reasons.join(' ');
 
@@ -258,26 +293,178 @@ async function analyze(){
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>FLOODGUARD AI</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:#081827;color:white}
-header{padding:24px;text-align:center;background:#102c43;border-bottom:2px solid #21b8c9}
-header h1{color:#4ee4e8;margin:0;font-size:30px}
-header p{color:#b9d4e2}
-main{max-width:850px;margin:25px auto;padding:15px}
-.panel{background:#122b40;padding:22px;border-radius:16px;margin-bottom:18px;border:1px solid #29465b}
-h2{color:#55dce4}
-input{width:100%;padding:15px;border-radius:9px;border:0;font-size:16px;margin:10px 0}
-button{padding:14px 22px;background:#16a9b9;color:white;border:0;border-radius:9px;font-size:16px;cursor:pointer}
-button:disabled{opacity:.5}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px}
-.metric{background:#1b3a51;padding:17px;border-radius:12px}
-.metric strong{display:block;font-size:23px;margin-top:10px}
-#risk{font-size:30px;font-weight:bold}
-.muted{color:#b5cbd8}
-#status{color:#55dce4}
-li{margin:10px 0}
-footer{text-align:center;color:#9bb2c1;padding:25px;font-size:13px}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: 'Segoe UI', Arial, sans-serif;
+  background:
+    radial-gradient(ellipse at top, #123c5a 0%, #071522 55%, #030b13 100%);
+  color: #f1faff;
+  min-height: 100vh;
+}
+
+header {
+  padding: 38px 20px;
+  text-align: center;
+  background: linear-gradient(135deg, #0b263c, #123d59);
+  border-bottom: 1px solid #25d9ed;
+  box-shadow: 0 8px 35px #00c9e733;
+}
+
+header h1 {
+  color: #5cecff;
+  margin: 0;
+  font-size: clamp(30px, 5vw, 46px);
+  font-weight: 900;
+  letter-spacing: 2px;
+  text-shadow: 0 0 25px #21d9f477;
+}
+
+header p {
+  color: #c2dce9;
+  letter-spacing: 1px;
+}
+
+main {
+  max-width: 1000px;
+  margin: 35px auto;
+  padding: 18px;
+}
+
+.panel {
+  background: linear-gradient(145deg, #112d43dd, #0b2032ee);
+  backdrop-filter: blur(12px);
+  padding: 25px;
+  border-radius: 20px;
+  margin-bottom: 22px;
+  border: 1px solid #2c718c88;
+  box-shadow: 0 12px 35px #0005;
+  transition: transform .25s, border-color .25s;
+}
+
+.panel:hover {
+  transform: translateY(-3px);
+  border-color: #38d9ed;
+}
+
+h2 {
+  color: #5cecff;
+  font-weight: 800;
+}
+
+input {
+  width: 100%;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid #327b96;
+  background: #071a2a;
+  color: white;
+  font-size: 16px;
+  margin: 10px 0;
+  outline: none;
+}
+
+input:focus {
+  border-color: #42e6f5;
+  box-shadow: 0 0 15px #21cce755;
+}
+
+button {
+  padding: 14px 24px;
+  background: linear-gradient(100deg, #087fae, #13c9d8);
+  color: white;
+  border: 0;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 5px 20px #00c9e733;
+  transition: .25s;
+}
+
+button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px #00d9f766;
+}
+
+button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px;
+}
+
+.metric {
+  background: linear-gradient(145deg, #1b4058, #102b40);
+  padding: 22px;
+  border-radius: 16px;
+  border: 1px solid #34728b88;
+  box-shadow: 0 8px 22px #0003;
+  transition: .25s;
+}
+
+.metric:hover {
+  transform: translateY(-4px);
+  border-color: #4ce5f2;
+}
+
+.metric strong {
+  display: block;
+  font-size: 25px;
+  margin-top: 12px;
+  color: #62e9f4;
+}
+
+#risk {
+  font-size: clamp(25px, 4vw, 36px);
+  font-weight: 900;
+  color: #5ce7a1;
+  text-shadow: 0 0 18px #5ce7a155;
+}
+
+.muted {
+  color: #b5cbd8;
+  line-height: 1.7;
+}
+
+#status {
+  color: #55e4ef;
+}
+
+li {
+  margin: 12px 0;
+  line-height: 1.6;
+}
+
+footer {
+  text-align: center;
+  color: #9bb2c1;
+  padding: 30px 15px;
+  font-size: 13px;
+  border-top: 1px solid #28516a;
+}
+
+@media (max-width: 600px) {
+  main {
+    margin: 15px auto;
+    padding: 12px;
+  }
+
+  .panel {
+    padding: 18px;
+  }
+}
+
 </style>
+<script src="https://unpkg.com/globe.gl"></script>
 </head>
 <body>
 <header>
@@ -325,6 +512,21 @@ footer{text-align:center;color:#9bb2c1;padding:25px;font-size:13px}
 <p class="muted">This educational flood-risk awareness tool uses weather and river forecast data from Open-Meteo. Its risk categories are estimates, not official flood warnings or guaranteed predictions. Local flood risk also depends on elevation, drainage, river conditions and other factors.</p>
 <p class="muted">Data source: Open-Meteo Weather API and Flood API.</p>
 </section>
+<div class="panel">
+
+<div class="panel globe-panel">
+  <h2>🌍 GLOBAL FLOOD MONITOR</h2>
+  <p class="muted">Explore weather indicators across the planet</p>
+
+  <div class="globe-search">
+    <input id="globeSearch" placeholder="Search a city or location...">
+    <button onclick="document.getElementById('place').value=document.getElementById('globeSearch').value;document.getElementById('search').click()">
+      Analyze Location
+    </button>
+  </div>
+
+  <div id="globeViz" style="width:100%;height:500px;"></div>
+</div>
 </main>
 
 <footer>FLOODGUARD AI | Flood Awareness Project</footer>
@@ -397,16 +599,46 @@ async function analyze(){
   let level='LOW — Weather indicators';
   if(score>=5)level='HIGH — Weather indicators';
   else if(score>=3)level='MODERATE — Weather indicators';
+  // Add searched location to the 3D Earth
+let markerColor = '#22dd88';
+
+if(score >= 5) {
+  markerColor = '#ff3b4f';
+}
+else if(score >= 3) {
+  markerColor = '#ffcc33';
+}
+
+globe
+  .pointsData([{
+    lat: lat,
+    lng: lon,
+    color: markerColor,
+    size: 0.8,
+    label: loc.name + ' — ' + level
+  }])
+  .pointColor('color')
+  .pointAltitude(0.08)
+  .pointRadius(0.45)
+  .pointLabel('label');
+
+globe.pointOfView({
+  lat: lat,
+  lng: lon,
+  altitude: 1.5
+}, 1200);
 
   if(maxRiver!=null){
-   reasons.push('River discharge forecast is available; discharge alone needs local thresholds for interpretation.');
-  }else{
-   reasons.push('River discharge data unavailable for this location.');
+  reasons.push('River discharge forecast is available; discharge alone needs local thresholds for interpretation.');
+}else{
+  reasons.push('River discharge data unavailable for this location.');
+}
+
 document.getElementById('risk').textContent =
-  level + ' — Weather Indicator Score: ' + score + '/6';
-  document.getElementById('risk').textContent
-  document.getElementById('explanation').textContent=
-   reasons.join(' ');
+  level + ' — Weather Indicator: ' + riskPercent + '%';
+
+document.getElementById('explanation').textContent =
+  reasons.join(' ');
 
   document.getElementById('safety').innerHTML=
    '<li>Check official local flood warnings.</li>'+
@@ -421,6 +653,17 @@ document.getElementById('risk').textContent =
   btn.disabled=false;
  }
 }
+</script>
+<script>
+const globe = Globe()(document.getElementById('globeViz'))
+  .globeImageUrl('https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg')
+  .bumpImageUrl('//unpkg.com/three-globe/example/img/earth-topology.png')
+  .backgroundColor('#06111f')
+  .showAtmosphere(true)
+  .atmosphereColor('#35cfff')
+  .atmosphereAltitude(0.2);
+
+globe.pointOfView({ lat: 20, lng: 78, altitude: 2.5 });
 </script>
 </body>
 </html>
